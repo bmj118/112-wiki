@@ -2,61 +2,212 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>112위키</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: #f4f6f9;
-      font-family: Arial, sans-serif;
-      color: #222;
-    }
-    header {
-      background: #202b3b;
-      color: white;
-      padding: 28px 20px;
-    }
-    header h1 { margin: 0; }
-    main {
-      max-width: 800px;
-      margin: 30px auto;
-      padding: 0 16px;
-    }
-    .board {
-      background: white;
-      border-radius: 12px;
-      padding: 22px;
-      box-shadow: 0 2px 8px #0000000d;
-    }
-    .post {
-      padding: 18px 4px;
-      border-bottom: 1px solid #eee;
-      color: #777;
-    }
-    button {
-      background: #26364b;
-      color: white;
-      border: 0;
-      border-radius: 8px;
-      padding: 12px 20px;
-      cursor: pointer;
-    }
-  </style>
-</head>
-<body>
-  <header>
-    <h1>112위키</h1>
-    <p>자유롭게 소통하는 공간</p>
-  </header>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>112위키</title>
 
-  <main>
-    <section class="board">
-      <h2>자유게시판</h2>
-      <p>누구나 자유롭게 글을 작성할 수 있습니다.</p>
-      <div class="post">아직 게시글이 없습니다.</div>
-    </section>
-  </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #f4f6f9;
+  color: #222;
+  font-family: Arial, sans-serif;
+}
+
+header {
+  background: #202b3b;
+  color: white;
+  padding: 28px 20px;
+}
+
+header h1 { margin: 0; }
+header p { color: #cbd5e1; }
+
+main {
+  max-width: 760px;
+  margin: 30px auto;
+  padding: 0 16px;
+}
+
+.panel {
+  background: white;
+  padding: 22px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px #0000000b;
+}
+
+input, textarea {
+  width: 100%;
+  padding: 13px;
+  margin: 7px 0 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+textarea {
+  min-height: 130px;
+  resize: vertical;
+}
+
+button {
+  background: #26364b;
+  color: white;
+  border: 0;
+  padding: 13px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button:disabled { opacity: .5; }
+
+.post {
+  padding: 18px 0;
+  border-bottom: 1px solid #eee;
+}
+
+.post h3 { margin: 0 0 8px; }
+.post p { white-space: pre-wrap; }
+.meta { color: #888; font-size: 12px; }
+#status { color: #555; font-size: 13px; }
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>112위키</h1>
+  <p>우리들의 자유로운 소통 공간</p>
+</header>
+
+<main>
+
+<section class="panel">
+  <h2>글쓰기</h2>
+
+  <form id="postForm">
+    <label>작성자</label>
+    <input id="author" maxlength="30"
+      placeholder="이름 또는 닉네임" required>
+
+    <label>제목</label>
+    <input id="title" maxlength="100"
+      placeholder="제목을 입력하세요" required>
+
+    <label>내용</label>
+    <textarea id="content" maxlength="10000"
+      placeholder="내용을 입력하세요" required></textarea>
+
+    <button id="submitBtn" type="submit">게시글 등록</button>
+  </form>
+
+  <p id="status"></p>
+</section>
+
+<section class="panel">
+  <h2>자유게시판</h2>
+  <div id="posts">게시글을 불러오는 중...</div>
+</section>
+
+</main>
+
+<script>
+const SUPABASE_URL = "https://uejrsfaqutvecnudhxfp.supabase.co";
+
+const SUPABASE_KEY = "sb_publishable_8wfLXr8HxCJDFOgFgpbWVg_pKT1djJC";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+const postForm = document.getElementById("postForm");
+const postsArea = document.getElementById("posts");
+const statusArea = document.getElementById("status");
+const submitBtn = document.getElementById("submitBtn");
+
+// 게시글 목록 불러오기
+async function loadPosts() {
+  postsArea.textContent = "게시글을 불러오는 중...";
+
+  const { data, error } = await db
+    .from("posts")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    postsArea.textContent = "게시글 불러오기 실패: " + error.message;
+    return;
+  }
+
+  postsArea.replaceChildren();
+
+  if (!data || data.length === 0) {
+    postsArea.textContent = "아직 게시글이 없습니다.";
+    return;
+  }
+
+  data.forEach(post => {
+    const article = document.createElement("article");
+    article.className = "post";
+
+    const title = document.createElement("h3");
+    title.textContent = post.title;
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent =
+      post.author + " · " +
+      new Date(post.created_at).toLocaleString("ko-KR");
+
+    const content = document.createElement("p");
+    content.textContent = post.content;
+
+    article.append(title, meta, content);
+    postsArea.appendChild(article);
+  });
+}
+
+// 게시글 작성
+postForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+
+  submitBtn.disabled = true;
+  statusArea.textContent = "게시글 등록 중...";
+
+  const author = document.getElementById("author").value.trim();
+  const title = document.getElementById("title").value.trim();
+  const content = document.getElementById("content").value.trim();
+
+  if (!author || !title || !content) {
+    statusArea.textContent = "모든 항목을 입력해 주세요.";
+    submitBtn.disabled = false;
+    return;
+  }
+
+  const { error } = await db
+    .from("posts")
+    .insert([{ author, title, content }]);
+
+  if (error) {
+    statusArea.textContent = "등록 실패: " + error.message;
+  } else {
+    statusArea.textContent = "게시글이 등록되었습니다!";
+    postForm.reset();
+    await loadPosts();
+  }
+
+  submitBtn.disabled = false;
+});
+
+// 처음 접속할 때 게시글 불러오기
+loadPosts();
+</script>
+
 </body>
 </html>
